@@ -1,0 +1,4 @@
+matplotlib>=3.10
+numpy
+pandas
+scikit-learn

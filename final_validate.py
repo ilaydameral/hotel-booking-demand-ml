@@ -33,7 +33,8 @@ def default_estimators():
     return {
         "Historical prevalence": DummyClassifier(strategy="prior"),
         "Decision Tree": DecisionTreeClassifier(random_state=SEED),
-        "Random Forest": RandomForestClassifier(random_state=SEED, n_jobs=-1),
+        # A single worker keeps probability summation stable for tied scores.
+        "Random Forest": RandomForestClassifier(random_state=SEED, n_jobs=1),
         "Gaussian Naive Bayes": GaussianNB(),
     }
 

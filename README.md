@@ -70,3 +70,25 @@ The models are refitted on 51,627 eligible bookings with outcomes available befo
 Random Forest has the highest AP and ROC AUC for both hotels combined. At the validation-selected thresholds, all classifiers have zero recall and miss all 97 arrival-day cancellations and 172 no-shows. The group breakdown and confusion counts are in [test_metrics.csv](results/test_metrics.csv), and the outcome breakdown is in [test_outcomes.csv](results/test_outcomes.csv).
 
 ![Precision–recall and ROC curves on the 2017 test set](results/test_curves.png)
+
+## Refine the Random Forest inputs
+
+```sh
+python refine_features.py data/hotel-booking-demand.zip
+```
+
+This follow-up keeps the D−1 target, eligible bookings, four validation windows and the previously chosen Random Forest settings (200 trees, at least 50 samples per leaf). Each row of the comparison uses the same bookings. Preprocessing is fitted within the training split.
+
+1. **Prior features.** Lead time, arrival month, weekday, repeated-guest flag and hotel.
+2. **Booking context.** Add distribution channel, market segment and reserved room type. The [dataset documentation](https://doi.org/10.1016/j.dib.2018.11.126) describes these fields and the use of booking change logs where available when reconstructing the record before arrival. Assigned room type, deposit type, booking changes and the reservation outcome fields are excluded.
+3. **Booking context + recent rates.** Add the positive share among eligible bookings resolved in the previous 90 days, for the same hotel and for the same hotel and market segment. Each group rate is shrunk toward the pooled rate with a weight equivalent to 50 bookings. A training row uses outcomes strictly before its D−1 date. Validation and test use the history available before the period's first prediction date, held fixed across that period.
+
+| Features | Apr–Jun 2016 AP | Jul–Sep 2016 AP | Oct–Dec 2016 AP | Jan–Mar 2017 AP | Mean validation AP | Follow-up AP | Follow-up ROC AUC |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Prior features | 0.02894 | 0.02541 | 0.02642 | 0.08495 | 0.04143 | 0.02326 | 0.58360 |
+| **Booking context** | 0.06952 | 0.03047 | 0.02990 | 0.06748 | **0.04934** | 0.02563 | 0.59736 |
+| Booking context + recent rates | 0.06070 | 0.03147 | 0.03055 | 0.03387 | 0.03915 | 0.02746 | 0.60585 |
+
+Booking context alone leads on mean validation AP and improves on the prior features in three of four windows. The validation-selected threshold for this variant catches 1 of 269 positive cases and generates 20 false alerts in the follow-up. The paired AP gain over the prior features is 0.00238. Its 95% interval is −0.00772 to 0.01170, based on 1,000 paired resamples of the 23 arrival-week blocks from April through August 2017. This period was already evaluated in the original study, so the follow-up is exploratory. The validation results support choosing booking context for this comparison. The follow-up provides limited evidence of a repeatable gain and shows weak alert performance.
+
+The [fold scores](results/refinement/validation.csv), [validation choices](results/refinement/validation_selection.json), [follow-up metrics](results/refinement/test_metrics.csv) and [paired intervals](results/refinement/paired_weekly_ap.csv) contain the underlying results.

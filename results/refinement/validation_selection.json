@@ -1,0 +1,17 @@
+{
+  "selected_features": "Booking context",
+  "models": {
+    "Prior features": {
+      "threshold": 0.1333587501862828,
+      "validation_f1": 0.09090909090909091
+    },
+    "Booking context": {
+      "threshold": 0.09418133513192642,
+      "validation_f1": 0.1095152603231598
+    },
+    "Booking context + recent rates": {
+      "threshold": 0.079826441320435,
+      "validation_f1": 0.06737880032867707
+    }
+  }
+}

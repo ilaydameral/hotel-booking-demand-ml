@@ -2,7 +2,7 @@
 
 Setup: python -m pip install pandas numpy scikit-learn "matplotlib>=3.10"
 Run:   python phase1_hotel_bookings.py [hotel_bookings.csv or Kaggle ZIP]
-The Kaggle archive under data/ is used if no input is specified.
+Without an input path, look for the Kaggle ZIP beside the script or under data/.
 """
 
 import argparse
@@ -114,7 +114,7 @@ def annotate_bookings(raw):
     if any(checks.values()):
         raise ValueError(f"Input failed date or target consistency checks: {checks}")
     records["arrival_month"] = records["arrival_date"].dt.month
-    records["arrival_weekday"] = records["arrival_date"].dt.dayofweek
+    records["arrival_weekday"] = records["arrival_date"].dt.day_of_week
     records["repeated_row"] = raw.duplicated()
     guests = raw[["adults", "children", "babies"]].sum(axis=1, min_count=3)
     nights = raw["stays_in_weekend_nights"] + raw["stays_in_week_nights"]
@@ -493,11 +493,17 @@ def run(path, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("input", nargs="?", type=Path,
-                        default=Path(__file__).parent / "data" / "hotel-booking-demand.zip")
+    parser.add_argument("input", nargs="?", type=Path)
     parser.add_argument("--output", type=Path, default=Path("phase1_outputs"))
     args = parser.parse_args()
-    run(args.input, args.output)
+    root = Path(__file__).parent
+    archive = root / "data" / "hotel-booking-demand.zip"
+    if args.input is None and not archive.is_file():
+        archive = root / archive.name
+    path = args.input if args.input is not None else archive
+    if not path.is_file():
+        parser.error(f"Dataset not found at {path}. Pass the path to the Kaggle ZIP or extracted CSV.")
+    run(path, args.output)
 
 
 if __name__ == "__main__":

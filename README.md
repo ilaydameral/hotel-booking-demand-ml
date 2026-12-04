@@ -92,3 +92,26 @@ This follow-up keeps the D−1 target, eligible bookings, four validation window
 Booking context alone leads on mean validation AP and improves on the prior features in three of four windows. The validation-selected threshold for this variant catches 1 of 269 positive cases and generates 20 false alerts in the follow-up. The paired AP gain over the prior features is 0.00238. Its 95% interval is −0.00772 to 0.01170, based on 1,000 paired resamples of the 23 arrival-week blocks from April through August 2017. This period was already evaluated in the original study, so the follow-up is exploratory. The validation results support choosing booking context for this comparison. The follow-up provides limited evidence of a repeatable gain and shows weak alert performance.
 
 The [fold scores](results/refinement/validation.csv), [validation choices](results/refinement/validation_selection.json), [follow-up metrics](results/refinement/test_metrics.csv) and [paired intervals](results/refinement/paired_weekly_ap.csv) contain the underlying results.
+
+## Check individual booking fields and guest history
+
+```sh
+python select_features.py data/hotel-booking-demand.zip
+```
+
+This comparison refits the same Random Forest on the same four development splits for each feature set. The reference uses eight booking fields. The ablations remove distribution channel, market segment, reserved room type, or channel and segment together. A separate comparison adds the published counts of previous cancellations and previous uncanceled bookings to the eight-field reference. These counts describe previous booking behavior. The CSV has no event timestamps for the individual prior bookings from which the counts were derived.
+
+The primary metric is Average Precision, with equal weight per quarter. Each bootstrap draw samples whole arrival weeks within each quarter and uses the same sampled rows for all variants. The intervals describe paired differences on these development predictions. The April–August 2017 test period remains outside this comparison.
+
+| Feature set | Mean validation AP | AP change vs. reference | Quarters with higher AP |
+|---|---:|---:|---:|
+| Eight booking fields | 0.04934 | Reference | — |
+| Remove distribution channel | 0.03951 | −0.00983 | 0 of 4 |
+| Remove market segment | 0.04925 | −0.00010 | 1 of 4 |
+| Remove reserved room type | 0.04276 | −0.00658 | 1 of 4 |
+| Remove channel and segment together | 0.04167 | −0.00768 | 1 of 4 |
+| Add guest history | 0.04669 | −0.00265 | 1 of 4 |
+
+Removing distribution channel lowers AP in all four quarters. Removing reserved room type lowers it in three. Removing market segment alone has a near-zero mean AP change and lowers mean ROC AUC from 0.63469 to 0.61225. Guest history lowers mean AP and has no consistent gain across quarters. The eight-field model is preferred within this exploratory comparison.
+
+[Quarterly results](results/feature_selection/validation.csv), [paired intervals](results/feature_selection/summary.csv) and [guest-history coverage](results/feature_selection/guest_history_support.csv) are available as CSV.

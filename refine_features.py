@@ -69,6 +69,10 @@ def fit_and_score(train, evaluation, start, variants, parameters):
     cutoff = start - pd.Timedelta(days=1)
     train = recent_rates(train, train, cutoff)
     evaluation = recent_rates(evaluation, train, cutoff)
+    return fit_feature_variants(train, evaluation, variants, parameters)
+
+
+def fit_feature_variants(train, evaluation, variants, parameters):
     scores = {}
     for name, features in variants.items():
         categorical = [col for col in features if col in (*CALENDAR_FEATURES, "hotel", *BOOKING_FIELDS)]

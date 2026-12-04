@@ -1,0 +1,8 @@
+__pycache__/
+.DS_Store
+.venv/
+data/
+hotel_bookings.csv
+hotel-booking-demand.zip
+phase1_outputs/
+final_outputs/

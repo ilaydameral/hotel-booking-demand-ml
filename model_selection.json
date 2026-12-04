@@ -1,0 +1,49 @@
+{
+  "dataset_sha256": "7c2ae42a7353905ea136e5c2287f17c92c5435826598bfbb8491c6f0c7b1fc06",
+  "test_start": "2017-04-01",
+  "models": {
+    "Decision Tree": {
+      "parameters": {
+        "max_depth": 10,
+        "min_samples_leaf": 1
+      },
+      "features": [
+        "lead_time",
+        "arrival_month",
+        "arrival_weekday",
+        "is_repeated_guest"
+      ],
+      "threshold": 1.0,
+      "validation_f1": 0.08379272326350606
+    },
+    "Random Forest": {
+      "parameters": {
+        "min_samples_leaf": 50,
+        "n_estimators": 200
+      },
+      "features": [
+        "lead_time",
+        "arrival_month",
+        "arrival_weekday",
+        "is_repeated_guest",
+        "hotel"
+      ],
+      "threshold": 0.1333587501862828,
+      "validation_f1": 0.09090909090909091
+    },
+    "Gaussian Naive Bayes": {
+      "parameters": {
+        "var_smoothing": 1e-05
+      },
+      "features": [
+        "lead_time",
+        "arrival_month",
+        "arrival_weekday",
+        "is_repeated_guest",
+        "hotel"
+      ],
+      "threshold": 0.1352763660162124,
+      "validation_f1": 0.06572361262241568
+    }
+  }
+}

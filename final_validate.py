@@ -39,6 +39,21 @@ def default_estimators():
     }
 
 
+def make_classifier(estimator, features):
+    categorical = [name for name in features if name in CALENDAR_FEATURES or name == "hotel"]
+    encoder = ColumnTransformer(
+        [("categories", OneHotEncoder(handle_unknown="ignore", sparse_output=False), categorical)],
+        remainder="passthrough",
+    )
+    return make_pipeline(encoder, estimator)
+
+
+def check_outcome_timing(bookings):
+    positives = bookings.loc[bookings[TARGET].eq(1)]
+    if not positives["status_date"].eq(positives["arrival_date"]).all():
+        raise ValueError("Eligible positive outcomes must be recorded on their arrival day.")
+
+
 def time_windows(development):
     boundaries = pd.date_range(TRAIN_START_OF_VALIDATION, TEST_START, freq="QS")
     for start, stop in zip(boundaries[:-1], boundaries[1:]):
@@ -68,12 +83,7 @@ def evaluate_defaults(development):
         })
 
         for name, estimator in default_estimators().items():
-            encoder = ColumnTransformer(
-                [("calendar", OneHotEncoder(handle_unknown="ignore", sparse_output=False),
-                  CALENDAR_FEATURES)],
-                remainder="passthrough",
-            )
-            model = make_pipeline(encoder, estimator)
+            model = make_classifier(estimator, FEATURES)
             model.fit(train[FEATURES], y_train)
             scores = model.predict_proba(valid[FEATURES])[:, 1]
             metric_rows.append({
@@ -91,10 +101,7 @@ def run(input_path, output):
     records, _ = annotate_bookings(raw)
     development = known_before(eligible_bookings(records), TEST_START)
 
-    # Keep the business definition tied to the observed label timing.
-    positives = development.loc[development[TARGET].eq(1)]
-    if not positives["status_date"].eq(positives["arrival_date"]).all():
-        raise ValueError("Eligible development positives must be recorded on their arrival day.")
+    check_outcome_timing(development)
 
     support, metrics = evaluate_defaults(development)
     summary = metrics.groupby("model", sort=False).agg(

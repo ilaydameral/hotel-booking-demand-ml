@@ -35,3 +35,19 @@ The script compares a historical-prevalence baseline, Decision Tree, Random Fore
 | Gaussian Naive Bayes | 0.02725 | 0.01835 | 0.02354 | 0.02596 | 0.02378 | 0.54181 |
 
 Gaussian Naive Bayes has the highest AP in the first three iterations. Random Forest leads in mean AP because of the final iteration. The January–March 2017 window excludes the 479 bookings whose outcomes had yet to be recorded at the final development cutoff. These results use Python 3.14, pandas 3.1.0 and scikit-learn 1.9.1.
+
+## Tune the models and compare the hotel feature
+
+```sh
+python final_experiment.py data/hotel-booking-demand.zip
+```
+
+The search uses the same four chronological folds and selects parameters by mean Average Precision. It then fits the same selected parameters with and without the one-hot encoded hotel field. The model uses the hotel field if mean AP increases. The F1 threshold for each chosen model comes from pooled out-of-fold predictions. Exact F1 ties use the highest threshold.
+
+| Model | Selected parameters | Untuned AP | Tuned AP with four inputs | Tuned AP including hotel |
+|---|---|---:|---:|---:|
+| Decision Tree | `max_depth=10`, `min_samples_leaf=1` | 0.02893 | **0.03858** | 0.03832 |
+| Random Forest | `n_estimators=200`, `min_samples_leaf=50` | 0.03760 | 0.04123 | **0.04143** |
+| Gaussian Naive Bayes | `var_smoothing=0.00001` | 0.02378 | 0.02480 | **0.02748** |
+
+The parameter search and hotel comparison are written to CSV. [model_selection.json](model_selection.json) records the choices made before scoring the final test set.

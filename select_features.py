@@ -1,4 +1,4 @@
-"""Measure booking-field and guest-history contributions on development folds."""
+"""Compare candidate feature sets on the chronological development folds."""
 
 import argparse
 import json
@@ -15,6 +15,7 @@ from refine_features import BOOKING_FIELDS, BOOTSTRAPS, MODEL_NAME, fit_feature_
 
 REFERENCE = "Booking context"
 GUEST_HISTORY = ["previous_cancellations", "previous_bookings_not_canceled"]
+REQUEST_FLAG = "has_special_request"
 EXCLUSIONS = {
     "Without distribution channel": {"distribution_channel"},
     "Without market segment": {"market_segment"},
@@ -23,9 +24,13 @@ EXCLUSIONS = {
 }
 
 
-def feature_sets(prior_features):
+def feature_sets(prior_features, *, special_requests=False):
     context = [*prior_features, *BOOKING_FIELDS]
     variants = {REFERENCE: context}
+    if special_requests:
+        variants["With special request flag"] = [*context, REQUEST_FLAG]
+        return variants
+
     variants.update({
         name: [feature for feature in context if feature not in omitted]
         for name, omitted in EXCLUSIONS.items()
@@ -79,17 +84,24 @@ def paired_ap_intervals(predictions, variants):
     })
 
 
-def run(input_path, prior_path, output):
+def run(input_path, prior_path, output, *, special_requests=False):
     plan = json.loads(prior_path.read_text(encoding="utf-8"))
     raw, fingerprint = load_bookings(input_path)
     if fingerprint != plan["dataset_sha256"] or plan["test_start"] != TEST_START.date().isoformat():
         raise ValueError("The reference model selection and dataset split do not match.")
     prior = plan["models"][MODEL_NAME]
-    variants = feature_sets(prior["features"])
+    variants = feature_sets(prior["features"], special_requests=special_requests)
     records, _ = annotate_bookings(raw)
     development = known_before(eligible_bookings(records), TEST_START)
     check_outcome_timing(development)
-    if development[variants["With guest history"]].isna().any().any():
+    if special_requests:
+        counts = development["total_of_special_requests"]
+        if counts.isna().any() or counts.lt(0).any():
+            raise ValueError("Special request counts must be present and nonnegative.")
+        development = development.assign(has_special_request=counts.gt(0).astype("int8"))
+
+    input_fields = sorted({field for fields in variants.values() for field in fields})
+    if development[input_fields].isna().any().any():
         raise ValueError("Unexpected missing values in the development inputs.")
 
     scores, predictions = evaluate(development, variants, prior["parameters"])
@@ -101,16 +113,19 @@ def run(input_path, prior_path, output):
     ).reset_index()
     overview = overview.merge(paired_ap_intervals(predictions, variants), on="features", validate="one_to_one")
 
-    support = []
-    for name in GUEST_HISTORY:
-        has_history = development[name].gt(0)
-        support.append({"field": name, "bookings_with_nonzero_value": int(has_history.sum()),
-                        "positive_bookings_with_nonzero_value": int(development.loc[has_history, TARGET].sum())})
-
     output.mkdir(parents=True, exist_ok=True)
     scores.to_csv(output / "validation.csv", index=False)
     overview.to_csv(output / "summary.csv", index=False)
-    pd.DataFrame(support).to_csv(output / "guest_history_support.csv", index=False)
+    if special_requests:
+        support = development.groupby(REQUEST_FLAG)[TARGET].agg(bookings="size", positives="sum").reset_index()
+        support.to_csv(output / "special_request_support.csv", index=False)
+    else:
+        support = []
+        for name in GUEST_HISTORY:
+            has_history = development[name].gt(0)
+            support.append({"field": name, "bookings_with_nonzero_value": int(has_history.sum()),
+                            "positive_bookings_with_nonzero_value": int(development.loc[has_history, TARGET].sum())})
+        pd.DataFrame(support).to_csv(output / "guest_history_support.csv", index=False)
     print(overview.to_string(index=False, float_format=lambda value: f"{value:.5f}"))
 
 
@@ -118,12 +133,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="Hotel Booking Demand ZIP or extracted CSV.")
     parser.add_argument("--prior", type=Path, default=Path(__file__).with_name("model_selection.json"))
-    parser.add_argument("--output", type=Path, default=Path("final_outputs/feature_selection"))
+    parser.add_argument("--special-requests", action="store_true",
+                        help="Compare the eight-field reference with a binary special-request flag.")
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     for path in (args.input, args.prior):
         if not path.is_file():
             parser.error(f"File not found at {path}.")
-    run(args.input, args.prior, args.output)
+    default_output = Path("final_outputs") / ("special_requests" if args.special_requests else "feature_selection")
+    run(args.input, args.prior, args.output or default_output, special_requests=args.special_requests)
 
 
 if __name__ == "__main__":

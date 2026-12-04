@@ -115,3 +115,20 @@ The primary metric is Average Precision, with equal weight per quarter. Each boo
 Removing distribution channel lowers AP in all four quarters. Removing reserved room type lowers it in three. Removing market segment alone has a near-zero mean AP change and lowers mean ROC AUC from 0.63469 to 0.61225. Guest history lowers mean AP and has no consistent gain across quarters. The eight-field model is preferred within this exploratory comparison.
 
 [Quarterly results](results/feature_selection/validation.csv), [paired intervals](results/feature_selection/summary.csv) and [guest-history coverage](results/feature_selection/guest_history_support.csv) are available as CSV.
+
+### Special-request sensitivity analysis
+
+```sh
+python select_features.py data/hotel-booking-demand.zip --special-requests
+```
+
+This run adds one binary input, whether `total_of_special_requests` is greater than zero, to the same eight fields. In the development set, 495 of 26,064 bookings with a request were positive (1.90%), compared with 741 of 25,563 without a request (2.90%). The published data do not provide a timestamp for each request. The comparison therefore tests the reported field as a sensitivity analysis of feature availability at D−1.
+
+| Features | Apr–Jun 2016 AP | Jul–Sep 2016 AP | Oct–Dec 2016 AP | Jan–Mar 2017 AP | Mean AP | Mean ROC AUC |
+|---|---:|---:|---:|---:|---:|---:|
+| Eight booking fields | 0.06952 | 0.03047 | 0.02990 | 0.06748 | **0.04934** | 0.63469 |
+| Add the special-request flag | 0.05629 | 0.03185 | 0.03129 | 0.06826 | 0.04692 | 0.64171 |
+
+The flag slightly improved AP in three quarters and produced a larger drop in April–June 2016. Mean AP decreased by 0.00242, with a paired 95% bootstrap interval of −0.01051 to 0.00368. The eight booking fields remain the preferred inputs for this comparison. All results are from development folds.
+
+[Quarterly results](results/special_requests/validation.csv), [paired intervals](results/special_requests/summary.csv) and [request counts](results/special_requests/special_request_support.csv) are available as CSV.

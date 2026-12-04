@@ -1,0 +1,3 @@
+features,mean_ap,mean_roc_auc,mean_delta_ap,folds_with_higher_ap,delta_ap_lower_95,delta_ap_upper_95,resamples
+Booking context,0.04934298157184441,0.6346928244958159,0.0,0,0.0,0.0,1000
+With special request flag,0.04692070815166995,0.6417089825366056,-0.0024222734201744594,3,-0.01050967093479723,0.003684880168982254,1000

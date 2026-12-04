@@ -51,3 +51,22 @@ The search uses the same four chronological folds and selects parameters by mean
 | Gaussian Naive Bayes | `var_smoothing=0.00001` | 0.02378 | 0.02480 | **0.02748** |
 
 The parameter search and hotel comparison are written to CSV. [model_selection.json](model_selection.json) records the choices made before scoring the final test set.
+
+## Evaluate the frozen models
+
+```sh
+python final_test.py data/hotel-booking-demand.zip
+```
+
+The models are refitted on 51,627 eligible bookings with outcomes available before the test cutoff. The April–August 2017 test set contains 15,511 bookings and 269 positives. The reference assigns the training prevalence as its score and uses a 0.5 threshold. Classifiers apply the thresholds recorded in the frozen selection file.
+
+| Model | AP | ROC AUC | Accuracy | True alerts | False alerts |
+|---|---:|---:|---:|---:|---:|
+| Historical prevalence | 0.01734 | 0.50000 | 98.27% | 0 | 0 |
+| Decision Tree | 0.02131 | 0.56829 | 98.25% | 0 | 2 |
+| Random Forest | 0.02326 | 0.58360 | 98.21% | 0 | 8 |
+| Gaussian Naive Bayes | 0.02099 | 0.56735 | 98.27% | 0 | 0 |
+
+Random Forest has the highest AP and ROC AUC for both hotels combined. At the validation-selected thresholds, all classifiers have zero recall and miss all 97 arrival-day cancellations and 172 no-shows. The group breakdown and confusion counts are in [test_metrics.csv](results/test_metrics.csv), and the outcome breakdown is in [test_outcomes.csv](results/test_outcomes.csv).
+
+![Precision–recall and ROC curves on the 2017 test set](results/test_curves.png)

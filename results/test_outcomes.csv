@@ -1,0 +1,9 @@
+model,outcome,cases,detected
+Historical prevalence,Canceled,97,0
+Historical prevalence,No-Show,172,0
+Decision Tree,Canceled,97,0
+Decision Tree,No-Show,172,0
+Random Forest,Canceled,97,0
+Random Forest,No-Show,172,0
+Gaussian Naive Bayes,Canceled,97,0
+Gaussian Naive Bayes,No-Show,172,0

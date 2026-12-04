@@ -39,12 +39,12 @@ def feature_sets(prior_features, *, special_requests=False):
     return variants
 
 
-def evaluate(development, variants, parameters):
+def evaluate(development, variants, parameters, *, score_fold=fit_feature_variants):
     metric_rows = []
     predictions = []
     for fold, (start, stop, train, valid) in enumerate(time_windows(development), 1):
         target = valid[TARGET].to_numpy()
-        scores = fit_feature_variants(train, valid, variants, parameters)
+        scores = score_fold(train, valid, variants, parameters)
         weeks = list(valid.groupby(valid["arrival_date"].dt.to_period("W-SUN")).indices.values())
         predictions.append((target, scores, weeks))
 
@@ -84,16 +84,31 @@ def paired_ap_intervals(predictions, variants):
     })
 
 
-def run(input_path, prior_path, output, *, special_requests=False):
+def load_development(input_path, prior_path):
     plan = json.loads(prior_path.read_text(encoding="utf-8"))
     raw, fingerprint = load_bookings(input_path)
     if fingerprint != plan["dataset_sha256"] or plan["test_start"] != TEST_START.date().isoformat():
         raise ValueError("The reference model selection and dataset split do not match.")
-    prior = plan["models"][MODEL_NAME]
-    variants = feature_sets(prior["features"], special_requests=special_requests)
     records, _ = annotate_bookings(raw)
     development = known_before(eligible_bookings(records), TEST_START)
     check_outcome_timing(development)
+    return development, plan["models"][MODEL_NAME]
+
+
+def summarize_validation(scores, predictions, variants):
+    reference_name = next(iter(variants))
+    reference = scores.loc[scores["features"].eq(reference_name)].set_index("fold")["average_precision"]
+    scores = scores.assign(delta_ap=scores["average_precision"] - scores["fold"].map(reference))
+    overview = scores.groupby("features", sort=False).agg(
+        mean_ap=("average_precision", "mean"), mean_roc_auc=("roc_auc", "mean"),
+        mean_delta_ap=("delta_ap", "mean"), folds_with_higher_ap=("delta_ap", lambda values: values.gt(0).sum()),
+    ).reset_index()
+    return scores, overview.merge(paired_ap_intervals(predictions, variants), on="features", validate="one_to_one")
+
+
+def run(input_path, prior_path, output, *, special_requests=False):
+    development, prior = load_development(input_path, prior_path)
+    variants = feature_sets(prior["features"], special_requests=special_requests)
     if special_requests:
         counts = development["total_of_special_requests"]
         if counts.isna().any() or counts.lt(0).any():
@@ -105,13 +120,7 @@ def run(input_path, prior_path, output, *, special_requests=False):
         raise ValueError("Unexpected missing values in the development inputs.")
 
     scores, predictions = evaluate(development, variants, prior["parameters"])
-    reference = scores.loc[scores["features"].eq(REFERENCE)].set_index("fold")["average_precision"]
-    scores["delta_ap"] = scores["average_precision"] - scores["fold"].map(reference)
-    overview = scores.groupby("features", sort=False).agg(
-        mean_ap=("average_precision", "mean"), mean_roc_auc=("roc_auc", "mean"),
-        mean_delta_ap=("delta_ap", "mean"), folds_with_higher_ap=("delta_ap", lambda values: values.gt(0).sum()),
-    ).reset_index()
-    overview = overview.merge(paired_ap_intervals(predictions, variants), on="features", validate="one_to_one")
+    scores, overview = summarize_validation(scores, predictions, variants)
 
     output.mkdir(parents=True, exist_ok=True)
     scores.to_csv(output / "validation.csv", index=False)

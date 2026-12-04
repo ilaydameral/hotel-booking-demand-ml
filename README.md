@@ -132,3 +132,20 @@ This run adds one binary input, whether `total_of_special_requests` is greater t
 The flag slightly improved AP in three quarters and produced a larger drop in April–June 2016. Mean AP decreased by 0.00242, with a paired 95% bootstrap interval of −0.01051 to 0.00368. The eight booking fields remain the preferred inputs for this comparison. All results are from development folds.
 
 [Quarterly results](results/special_requests/validation.csv), [paired intervals](results/special_requests/summary.csv) and [request counts](results/special_requests/special_request_support.csv) are available as CSV.
+
+## Compare Logistic Regression with Random Forest
+
+```sh
+python compare_logistic.py data/hotel-booking-demand.zip
+```
+
+The two models use the same eight booking fields, training rows and four chronological validation windows. Random Forest retains its selected settings. Logistic Regression uses L2 regularization with `C=1` and the LBFGS solver. Within each training split, it fits the categorical encoding and standardizes lead time. Both models use the observed class proportions.
+
+| Model | Apr–Jun 2016 AP | Jul–Sep 2016 AP | Oct–Dec 2016 AP | Jan–Mar 2017 AP | Mean AP | Mean ROC AUC |
+|---|---:|---:|---:|---:|---:|---:|
+| **Random Forest** | 0.06952 | 0.03047 | 0.02990 | 0.06748 | **0.04934** | **0.63469** |
+| Logistic Regression | 0.04164 | 0.02316 | 0.03834 | 0.03032 | 0.03337 | 0.58607 |
+
+Logistic Regression leads on AP in one window. Its mean AP difference relative to Random Forest is −0.01598, with a paired 95% arrival-week bootstrap interval of −0.04025 to 0.00211. The observed development scores favor Random Forest. This follow-up uses development folds only.
+
+[Quarterly scores](results/logistic_comparison/validation.csv) and the [summary](results/logistic_comparison/summary.csv) are available as CSV.
